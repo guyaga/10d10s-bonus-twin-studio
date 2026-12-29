@@ -1,6 +1,6 @@
 """One command: script -> your cloned voice -> your HeyGen twin -> a designed frame -> final MP4.
 
-usage: python -I -X utf8 make.py --text-file script.txt --out D:/clips/intro
+usage: python -I -X utf8 make.py --text-file script.txt --out ~/Videos/clips/intro
        python -I -X utf8 make.py --text "..." --out ... --frame side --aspect 9:16 --title "..."
        python -I -X utf8 make.py --audio my_recording.mp3 --out ...      your own recording instead of the cloned voice
        python -I -X utf8 make.py --text-file s.txt --out ... --presenter only the transparent twin (+ a ProRes 4444 .mov) for an editor
@@ -12,7 +12,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import fail, key, load
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PER_SEC = 0.12   # HeyGen API, USD per second of avatar video (check your plan)
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 src = p.add_mutually_exclusive_group(required=True)
@@ -23,6 +22,8 @@ p.add_argument("--out", required=True, help="the clip's folder")
 p.add_argument("--name", default="clip")
 p.add_argument("--frame", choices=["studio", "spotlight", "side", "image", "plain"])
 p.add_argument("--aspect", choices=["16:9", "9:16", "1:1", "4:5"])
+p.add_argument("--image", help="a picture of the presenter (look.py, or a real photo of the user): HeyGen Avatar 6 makes it talk. The frame becomes plain")
+p.add_argument("--model", choices=["heygen-avatar-6", "heygen-avatar-6-turbo"], help="Avatar 6 model for --image (default: profile heygen.a6_model)")
 p.add_argument("--title", default="")
 p.add_argument("--bg-image")
 p.add_argument("--no-captions", action="store_true")
@@ -32,6 +33,11 @@ p.add_argument("--dry-run", action="store_true")
 a = p.parse_args()
 
 prof = load()
+# a picture instead of a HeyGen look: --image, or the profile's heygen.image when no look is chosen
+image = a.image or ("" if prof["heygen"].get("look_id") else prof["heygen"].get("image", ""))
+model = a.model or prof["heygen"].get("a6_model") or "heygen-avatar-6"
+# HeyGen API wallet, USD per second (late-2026 list prices; check your plan)
+PER_SEC = ({"heygen-avatar-6": 0.10, "heygen-avatar-6-turbo": 0.05}[model]) if image else 0.12
 py = [sys.executable, "-I", "-X", "utf8"]
 
 
@@ -47,11 +53,17 @@ def blockers():
     heygen_tts = not a.audio and prof["voice"]["provider"] == "heygen"
     if not key("HEYGEN_API_KEY"):
         out.append("HEYGEN_API_KEY is missing: run creator.py keys")
-    if not prof["heygen"].get("look_id"):
+    if image and not os.path.exists(image):
+        out.append(f"The picture {image} does not exist")
+    if image and a.presenter:
+        out.append("--image can't be transparent: use a HeyGen look for --presenter")
+    if image and heygen_tts:
+        out.append("--image needs a narration file: use an ElevenLabs voice or --audio")
+    if not image and not prof["heygen"].get("look_id"):
         out.append("No avatar chosen: run creator.py looks, then creator.py set heygen.look_id=<id>")
     if not a.audio and not heygen_tts:
-        if not key("ELEVEN_API_KEY"):
-            out.append("ELEVEN_API_KEY is missing: run creator.py keys (or creator.py set voice.provider=heygen)")
+        if not key("ELEVENLABS_API_KEY"):
+            out.append("ELEVENLABS_API_KEY is missing: run creator.py keys (or creator.py set voice.provider=heygen)")
         if not prof["voice"].get("voice_id"):
             out.append("No voice chosen: run creator.py voices, then creator.py set voice.voice_id=<id>")
     if heygen_tts and not (prof["voice"].get("voice_id") or prof["heygen"].get("voice_id")):
@@ -66,6 +78,8 @@ def blockers():
 
 
 frame = a.frame or prof["clip"].get("frame") or "studio"
+if image:
+    frame = "plain"
 aspect = a.aspect or prof["clip"].get("aspect") or "16:9"
 problems = blockers()
 if problems and not a.dry_run:
@@ -88,7 +102,7 @@ if a.dry_run:
         secs = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", a.audio], capture_output=True, text=True).stdout or 0)
     print(json.dumps({"frame": "transparent presenter" if a.presenter else frame, "aspect": aspect,
                       "voice": "your recording" if a.audio else prof["voice"]["provider"], "estimated_seconds": round(secs),
-                      "estimated_heygen_usd": round(secs * PER_SEC, 2), "out": a.out,
+                      "presenter": f"picture ({model})" if image else "HeyGen look", "estimated_heygen_usd": round(secs * PER_SEC, 2), "out": a.out,
                       "ready": not problems, "blockers": problems}, ensure_ascii=False, indent=2))
     sys.exit(1 if problems else 0)
 
@@ -102,8 +116,8 @@ if not audio:
         audio = os.path.join(a.out, "narration.wav")
 
 # 2. the twin: transparent unless the frame is plain
-alpha = a.presenter or frame != "plain"
-twin_args = ["--audio", audio] if audio else ["--script-file", script]
+alpha = not image and (a.presenter or frame != "plain")
+twin_args = (["--audio", audio] if audio else ["--script-file", script]) + (["--image", image, "--model", model] if image else [])
 step(py + [os.path.join(HERE, "twin.py"), *twin_args, "--out", a.out, "--name", f"{a.name}_twin"] + (["--webm"] if alpha else []))
 twin = os.path.join(a.out, f"{a.name}_twin.{'webm' if alpha else 'mp4'}")
 

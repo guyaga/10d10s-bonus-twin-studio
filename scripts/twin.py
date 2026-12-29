@@ -1,10 +1,14 @@
 """Render the creator's HeyGen twin lip-synced to a narration file (or speaking a script), straight from the HeyGen v3 API.
 
 usage: python -I twin.py --audio audio/narration.mp3 --webm --out twin       transparent twin for a reel
-       python -I twin.py --script "..." --aspect 9:16 --out D:/clips          plain talking clip
+       python -I twin.py --script "..." --aspect 9:16 --out ~/Videos/clips          plain talking clip
+       python -I twin.py --image presenter.png --audio narration.mp3 --out clips        a picture made to talk (Avatar 6)
        add --dry-run to print the request and spend nothing
 Look and voice come from the profile (heygen.look_id / heygen.voice_id); --look / --voice override.
-Billing: HeyGen API credits (about $0.12 per second of video at the time of writing).
+With no look but a picture (--image or profile heygen.image), HeyGen Avatar 6 makes the picture talk: no avatar
+has to be set up in HeyGen. The clip keeps the picture's background (no --webm).
+Billing: HeyGen API wallet, per second of video. Late 2026 list prices: photo avatar (Avatar IV) $0.04/s,
+Avatar 6 Turbo $0.05/s, Avatar 6 $0.10/s, digital twin on Avatar V $0.12/s.
 """
 import argparse, json, mimetypes, os, sys, time, urllib.error, urllib.request, uuid
 from datetime import datetime
@@ -49,11 +53,59 @@ p.add_argument("--bg-color", help="solid background hex, e.g. #000000")
 p.add_argument("--speed", type=float, help="TTS speed 0.5-1.5 (--script only)")
 p.add_argument("--out", default=os.getcwd())
 p.add_argument("--name", help="output file base name")
+p.add_argument("--image", help="a picture of the presenter instead of a HeyGen look: HeyGen Avatar 6 (needs --audio)")
+p.add_argument("--model", choices=["heygen-avatar-6", "heygen-avatar-6-turbo"], help="Avatar 6 model (default: profile heygen.a6_model or heygen-avatar-6)")
+p.add_argument("--motion", default="Talks straight to the camera, relaxed and warm, with small natural hand gestures at chest height and a nod now and then. Hands never cover the face.", help="how they move (--image only)")
+p.add_argument("--resume", help="video id of an Avatar 6 clip that was already submitted (never resubmit: it is paid)")
 p.add_argument("--dry-run", action="store_true")
 p.add_argument("--no-wait", action="store_true")
 a = p.parse_args()
 
 prof = load()
+image = a.image or (prof["heygen"].get("image") if not (a.look or prof["heygen"]["look_id"]) else "")
+if image or a.resume:
+    import base64, io, subprocess, tempfile
+    if not a.audio and not a.resume:
+        fail("A talking picture (Avatar 6) needs the narration", "make.py narrates first; or pass --audio narration.mp3")
+    if a.webm and not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cutout.py")):
+        fail("A talking picture comes back with its background, so it can't be transparent here",
+             "drop --webm (make.py uses the plain frame), or use a HeyGen look for a transparent twin")
+    model = a.model or prof["heygen"].get("a6_model") or "heygen-avatar-6"
+    if a.dry_run:
+        print(json.dumps({"model": model, "image": image, "audio": a.audio, "motion_prompt": a.motion, "then": "cutout.py" if a.webm else None}, ensure_ascii=False, indent=2)); sys.exit()
+    KEY = key("HEYGEN_API_KEY") or fail("HEYGEN_API_KEY is not set", "run creator.py keys")
+    vid = a.resume
+    if not vid:
+        try:
+            from PIL import Image
+        except ImportError:
+            fail("Pillow is missing", "run setup.py again")
+        buf = io.BytesIO(); Image.open(image).convert("RGB").save(buf, "JPEG", quality=95)
+        mp3 = os.path.join(tempfile.mkdtemp(), "voice.mp3")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a.audio, "-b:a", "192k", mp3], check=True)
+        b64 = lambda raw, mime: {"type": "base64", "media_type": mime, "data": base64.b64encode(raw).decode()}
+        vid = call("POST", "/v3/models/avatars", {"model": model, "reference_images": [b64(buf.getvalue(), "image/jpeg")],
+                   "audio": b64(open(mp3, "rb").read(), "audio/mpeg"), "resolution": "1080p", "motion_prompt": a.motion[:1200]})["data"]["video_id"]
+        print(f"submitted video_id={vid} (if this stops, run again with --resume {vid}: it is already paid for)", flush=True)
+    start = time.time()
+    while True:
+        d = call("GET", f"/v3/models/videos/{vid}")["data"]
+        if d["status"] == "completed":
+            break
+        if d["status"] in ("failed", "cancelled"):
+            fail(f"HeyGen could not make the clip: {d.get('failure_code')} {d.get('failure_message')}")
+        if time.time() - start > 40 * 60:
+            fail("Still rendering after 40 minutes", f"run again with --resume {vid}; nothing is paid twice")
+        print(f"  {d['status']} ({int(time.time() - start)}s)", flush=True)
+        time.sleep(15)
+    os.makedirs(a.out, exist_ok=True)
+    base = os.path.join(a.out, a.name or f"twin_{datetime.now():%Y%m%d_%H%M%S}")
+    urllib.request.urlretrieve(d["video_url"], base + ".mp4")
+    out = base + ".mp4"
+    if a.webm:
+        subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "cutout.py"), out, base + ".webm"], check=True)
+        out = base + ".webm"
+    print(json.dumps({"video_id": vid, "file": out, "duration": d.get("duration")}, ensure_ascii=False)); sys.exit()
 look = a.look or prof["heygen"]["look_id"] or fail("No avatar chosen", "run creator.py looks, then creator.py set heygen.look_id=<id>")
 body = {"type": "avatar", "avatar_id": look, "aspect_ratio": a.aspect, "resolution": a.res,
         "engine": {"type": a.engine or prof["heygen"].get("engine") or "avatar_v"},

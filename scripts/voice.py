@@ -1,6 +1,6 @@
 """Narrate a script in the creator's cloned voice (profile voice.*), one call per paragraph, sped up and stitched.
 
-usage: python -I voice.py --text-file script.txt --out D:/clips/intro       -> narration.wav
+usage: python -I voice.py --text-file script.txt --out ~/Videos/clips/intro       -> narration.wav
        python -I voice.py --text "..." --out ...
 Paragraphs are split on blank lines. ElevenLabs (voice.provider=elevenlabs) sounds far better than HeyGen TTS.
 """
@@ -51,7 +51,7 @@ for i, t in enumerate(paras, 1):
                             {"text": t, "voice_id": V.get("voice_id") or prof["heygen"]["voice_id"], "language": lang}))
         urllib.request.urlretrieve(j["data"]["audio_url"], raw)
     else:
-        k = key("ELEVEN_API_KEY") or fail("ELEVEN_API_KEY is not set", "run creator.py keys (or creator.py set voice.provider=heygen)")
+        k = key("ELEVENLABS_API_KEY") or fail("ELEVENLABS_API_KEY is not set", "run creator.py keys (or creator.py set voice.provider=heygen)")
         vid = V.get("voice_id") or fail("No voice chosen", "run creator.py voices, then creator.py set voice.voice_id=<id>")
         open(raw, "wb").write(post(f"https://api.elevenlabs.io/v1/text-to-speech/{vid}?output_format=mp3_44100_192", {"xi-api-key": k},
                                    {"text": t, "model_id": V.get("model") or "eleven_v4", "language_code": lang,

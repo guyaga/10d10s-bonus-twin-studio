@@ -5,7 +5,7 @@ usage: python -I -X utf8 creator.py doctor            check tools, Python packag
        python -I -X utf8 creator.py keys              open the key file (~/.twin-studio/.env) in a text editor
        python -I -X utf8 creator.py check             test every key against its service, show the HeyGen balance
        python -I -X utf8 creator.py looks             list your own HeyGen avatar looks
-       python -I -X utf8 creator.py voices            list your cloned voices (ElevenLabs + HeyGen)
+       python -I -X utf8 creator.py voices [--stock]  list your cloned voices (ElevenLabs + HeyGen); --stock adds ready-made voices
        python -I -X utf8 creator.py set k=v [k=v...]  set fields, dotted for nested: heygen.look_id=abc clip.frame=side brand.accent=#FF5500
        python -I -X utf8 creator.py show              print the profile
 """
@@ -16,10 +16,11 @@ from common import DEFAULT, ENV_FILE, HEX, KEYS, PROFILE, SKILL, api_fail, fail,
 sys.stdout.reconfigure(encoding="utf-8")
 # One file for both skills: twin-reel-studio (it has looks/) also needs Node, the image packages and Gemini.
 REEL = (SKILL / "looks").is_dir()
-NEEDS = ["HEYGEN_API_KEY", "ELEVEN_API_KEY"] + (["GEMINI_API_KEY"] if REEL else [])
+STOCK = "--stock" in sys.argv
+NEEDS = ["HEYGEN_API_KEY", "ELEVENLABS_API_KEY"] + (["GEMINI_API_KEY"] if REEL else [])
 PACKAGES = ["faster_whisper", "PIL"] + (["mediapipe", "rembg", "cv2", "numpy"] if REEL else [])
 CHOICES = {"clip.frame": ["studio", "spotlight", "side", "image", "plain"], "clip.aspect": ["16:9", "9:16", "1:1", "4:5"],
-           "voice.provider": ["elevenlabs", "heygen"], "heygen.engine": ["avatar_v", "avatar_iv"], "direction": ["rtl", "ltr"]}
+           "voice.provider": ["elevenlabs", "heygen"], "heygen.engine": ["avatar_v", "avatar_iv"], "heygen.a6_model": ["heygen-avatar-6", "heygen-avatar-6-turbo"], "direction": ["rtl", "ltr"]}
 
 
 def get(service, url, headers):
@@ -50,7 +51,9 @@ def doctor():
         print(f"  {ok(importlib.util.find_spec(m))} {m}")
     print(f"API keys (environment variables or {ENV_FILE})")
     print(f"  {ok(key('HEYGEN_API_KEY'))} HEYGEN_API_KEY  - the talking twin (required)")
-    print(f"  {ok(key('ELEVEN_API_KEY'))} ELEVEN_API_KEY  - narration in your cloned voice (recommended)")
+    print(f"  {ok(key('ELEVENLABS_API_KEY'))} ELEVENLABS_API_KEY - narration in your cloned voice (recommended)")
+    if not REEL:
+        print(f"  {ok(key('GEMINI_API_KEY'))} GEMINI_API_KEY  - presenter pictures with Nano Banana 3 (optional)")
     if REEL:
         print(f"  {ok(key('GEMINI_API_KEY'))} GEMINI_API_KEY  - images in the look's style (required)")
         print("Optional video-clip tools")
@@ -110,9 +113,9 @@ def check_heygen():
 
 
 def check_eleven():
-    ek = key("ELEVEN_API_KEY")
+    ek = key("ELEVENLABS_API_KEY")
     if not ek:
-        print("  [--] ELEVEN_API_KEY not set: narration falls back to HeyGen's voice (works, sounds less natural)")
+        print("  [--] ELEVENLABS_API_KEY not set: narration falls back to HeyGen's voice (works, sounds less natural)")
         return 0
     s = get("ElevenLabs", "https://api.elevenlabs.io/v1/user", {"xi-api-key": ek}).get("subscription") or {}
     if s.get("can_use_instant_voice_cloning") is False:
@@ -124,9 +127,10 @@ def check_eleven():
 
 
 def check_gemini():
-    if not REEL:
-        return 0
     gk = key("GEMINI_API_KEY")
+    if not gk and not REEL:
+        print("  [--] GEMINI_API_KEY not set: optional, only for presenter pictures (look.py, Nano Banana 3)")
+        return 0
     if not gk:
         print(f"  [!!] GEMINI_API_KEY is missing (required for reels)\n       fix: run creator.py keys and paste it ({KEYS['GEMINI_API_KEY']})")
         return 1
@@ -152,12 +156,14 @@ def looks():
 
 
 def voices():
-    ek, hk = key("ELEVEN_API_KEY"), key("HEYGEN_API_KEY")
+    ek, hk = key("ELEVENLABS_API_KEY"), key("HEYGEN_API_KEY")
     if not ek and not hk:
-        fail("No voice keys set (ELEVEN_API_KEY or HEYGEN_API_KEY)", "run: creator.py keys")
+        fail("No voice keys set (ELEVENLABS_API_KEY or HEYGEN_API_KEY)", "run: creator.py keys")
     if ek:
         j = get("ElevenLabs", "https://api.elevenlabs.io/v1/voices", {"xi-api-key": ek})
         order = {"cloned": 0, "professional": 1, "generated": 2}   # the creator's own clone first
+        if STOCK:
+            order["premade"] = 3   # ready-made voices, for a test or a presenter that isn't you
         mine = sorted((v for v in j.get("voices", []) if v.get("category") in order), key=lambda v: order[v["category"]])
         print("ElevenLabs (voice.provider=elevenlabs):")
         for v in mine:

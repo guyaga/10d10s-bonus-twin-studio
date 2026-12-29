@@ -123,8 +123,9 @@ def main():
     if check():
         problems.append("keys")
     p = load()
-    ok(bool(p["heygen"].get("look_id")), "avatar chosen (heygen.look_id)", "creator.py looks, then creator.py set heygen.look_id=<id>")
-    if p["voice"]["provider"] == "elevenlabs" and common.key("ELEVEN_API_KEY"):
+    ok(bool(p["heygen"].get("look_id") or p["heygen"].get("image")), "presenter chosen (heygen.look_id, or heygen.image for Avatar 6)",
+       "creator.py looks, then creator.py set heygen.look_id=<id> (or a picture: creator.py set heygen.image=<path>)")
+    if p["voice"]["provider"] == "elevenlabs" and common.key("ELEVENLABS_API_KEY"):
         ok(bool(p["voice"].get("voice_id")), "voice chosen (voice.voice_id)", "creator.py voices, then creator.py set voice.voice_id=<id>")
     else:
         ok(bool(p["voice"].get("voice_id") or p["heygen"].get("voice_id")), "voice chosen (HeyGen voice)",

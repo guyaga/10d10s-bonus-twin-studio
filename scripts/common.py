@@ -14,8 +14,9 @@ PROFILE = pathlib.Path(_env) if _env else (_old if not _home and _old.exists() a
 
 KEYS = {
     "HEYGEN_API_KEY": "HeyGen: app.heygen.com > Settings > API (the talking twin)",
-    "ELEVEN_API_KEY": "ElevenLabs: elevenlabs.io > Developers > API Keys (your cloned voice)",
-    "GEMINI_API_KEY": "Gemini: aistudio.google.com/apikey (images)",
+    "ELEVENLABS_API_KEY": "ElevenLabs: elevenlabs.io > Developers > API Keys (your voice)",
+    "GEMINI_API_KEY": "Gemini: aistudio.google.com/apikey (images: Nano Banana 3)",
+    "OPENAI_API_KEY": "OpenAI: platform.openai.com/api-keys (optional: GPT Image for presenter pictures)",
 }
 
 DEFAULT = {
@@ -25,7 +26,7 @@ DEFAULT = {
     "language": "he",           # narration + captions language (ISO code)
     "direction": "rtl",         # rtl for Hebrew/Arabic, ltr otherwise
     "projects_root": "",        # where new reel folders and clips go
-    "heygen": {"look_id": "", "voice_id": "", "engine": "avatar_v"},
+    "heygen": {"look_id": "", "voice_id": "", "engine": "avatar_v", "image": "", "a6_model": "heygen-avatar-6"},   # image: a picture for Avatar 6 instead of a look
     "voice": {"provider": "elevenlabs", "voice_id": "", "model": "eleven_v4", "tempo": 1.1},
     "brand": {"ink": "#111111", "paper": "#F5F3EE", "accent": "#E63B2E"},
     "clip": {                   # twin-studio: defaults for talking clips
@@ -83,6 +84,13 @@ def env_file():
 
 
 def key(name):
+    """ElevenLabs: ELEVENLABS_API_KEY is the official name; the older ELEVEN_API_KEY still works."""
+    if name in ("ELEVENLABS_API_KEY", "ELEVEN_API_KEY"):
+        return _key("ELEVENLABS_API_KEY") or _key("ELEVEN_API_KEY")
+    return _key(name)
+
+
+def _key(name):
     """An API key from the environment, then ~/.twin-studio/.env, then (Windows) the User environment,
     then the HeyGen CLI's credentials file. Under TWIN_HOME only the first two count."""
     v = os.environ.get(name, "").strip() or env_file().get(name, "")
@@ -107,7 +115,7 @@ def key(name):
 
 def api_fail(service, code, body=""):
     """Turn an HTTP error from HeyGen / ElevenLabs / Gemini into a plain message with the fix."""
-    var = {"HeyGen": "HEYGEN_API_KEY", "ElevenLabs": "ELEVEN_API_KEY", "Gemini": "GEMINI_API_KEY"}.get(service, "")
+    var = {"HeyGen": "HEYGEN_API_KEY", "ElevenLabs": "ELEVENLABS_API_KEY", "Gemini": "GEMINI_API_KEY"}.get(service, "")
     low = (body or "").lower()
     bad_key = "invalid_api_key" in low or "authentication" in low or "api key not valid" in low or "api_key_invalid" in low
     if (code in (401, 403) or bad_key) and not ("quota" in low or "balance" in low or "credit" in low):
