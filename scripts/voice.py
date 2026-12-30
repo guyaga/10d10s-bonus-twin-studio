@@ -3,6 +3,8 @@
 usage: python -I voice.py --text-file script.txt --out ~/Videos/clips/intro       -> narration.wav
        python -I voice.py --text "..." --out ...
 Paragraphs are split on blank lines. ElevenLabs (voice.provider=elevenlabs) sounds far better than HeyGen TTS.
+Your saved pronunciations (~/.voice-check/pronunciation.json, filled by the voice check) are applied before voicing,
+and the result gets the free default polish (EQ, de-ess, -16 LUFS) when Node is installed.
 """
 import argparse, json, os, subprocess, sys, time, urllib.error, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,6 +21,12 @@ a = p.parse_args()
 prof = load()
 V, lang = prof["voice"], prof["language"]
 text = a.text or open(a.text_file, encoding="utf-8").read()
+VC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "voicecheck", "vc.mjs")
+NODE = __import__("shutil").which("node")
+if NODE:   # the shared pronunciation list: spellings that fixed a word before, in any skill
+    r = subprocess.run([NODE, VC, "apply", "--text", text], capture_output=True, text=True, encoding="utf-8")
+    if r.returncode == 0 and r.stdout.strip():
+        text = r.stdout
 paras = [x.strip() for x in text.replace("\r", "").split("\n\n") if x.strip()]
 if not paras:
     fail("The script is empty", "write what the twin should say, then run again")
@@ -69,5 +77,9 @@ fc = ";".join(f"[{i}:a]adelay={150 if i == 0 else 300}|{150 if i == 0 else 300}{
 fc += ";" + "".join(f"[s{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[out]"
 out = os.path.join(a.out, "narration.wav")
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *sum((["-i", f] for f in parts), []), "-filter_complex", fc, "-map", "[out]", out], check=True)
+if NODE:   # the default polish, picked in a blind test: subtle EQ, de-esser, -16 LUFS
+    pol = os.path.join(a.out, "narration_polish.wav")
+    if subprocess.run([NODE, VC, "polish", "--file", out, "-o", pol], capture_output=True).returncode == 0:
+        os.replace(pol, out)
 dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], capture_output=True, text=True).stdout)
 print(json.dumps({"file": out, "seconds": round(dur, 1)}))

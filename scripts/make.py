@@ -5,6 +5,9 @@ usage: python -I -X utf8 make.py --text-file script.txt --out ~/Videos/clips/int
        python -I -X utf8 make.py --audio my_recording.mp3 --out ...      your own recording instead of the cloned voice
        python -I -X utf8 make.py --text-file s.txt --out ... --presenter only the transparent twin (+ a ProRes 4444 .mov) for an editor
        --dry-run prints the plan and the estimated HeyGen cost, and spends nothing.
+Before the paid HeyGen render the narration goes through the shared voice check (voicecheck/vc.mjs): it listens back,
+shows written / heard / fix, retakes the narration with the fixed spellings (2 rounds at most) and stops if it still fails.
+--skip-voice-check only when the user listened and wants it as it is.
 Frame, aspect, captions and name tag default to the profile's clip.* settings.
 """
 import argparse, json, os, subprocess, sys
@@ -30,6 +33,7 @@ p.add_argument("--no-captions", action="store_true")
 p.add_argument("--no-name-tag", action="store_true")
 p.add_argument("--presenter", action="store_true", help="stop after the transparent twin (+ ProRes .mov)")
 p.add_argument("--dry-run", action="store_true")
+p.add_argument("--skip-voice-check", action="store_true", help="render even if the narration did not pass the voice check (the user listened)")
 a = p.parse_args()
 
 prof = load()
@@ -114,6 +118,22 @@ if not audio:
     else:
         step(py + [os.path.join(HERE, "voice.py"), "--text-file", script, "--out", a.out])
         audio = os.path.join(a.out, "narration.wav")
+
+# 1b. the voice check, before anything is paid: words, pauses and risky words; retakes only when it fails
+VC = os.path.join(HERE, "voicecheck", "vc.mjs")
+if audio and not script:
+    print("voice check skipped: your own recording came without its script (pass --text-file with the words to check them)")
+if audio and script and not a.skip_voice_check:
+    import shutil
+    node = shutil.which("node") or fail("Node 18+ is needed for the voice check", "install Node from nodejs.org, or add --skip-voice-check")
+    chk = [node, VC, "check", "--script", script, "--audio", audio, "--lang", prof.get("language", "he")[:2]]
+    if not a.audio:   # our own narration: retake it with the fixed spellings (voice.py polishes every take)
+        chk += ["--regen", "--regen-cmd", f'"{sys.executable}" -I -X utf8 "{os.path.join(HERE, "voice.py")}" --text-file {{text}} --out "{a.out}"']
+    rc = subprocess.run(chk).returncode
+    if rc != 0:
+        sys.exit("Stopped before the HeyGen render: the narration did not pass the voice check (table above). "
+                 + ("Fix the spelling with voicecheck/vc.mjs say \"word=spelling\" and run make.py again, " if not a.audio else "Re-record the line, ")
+                 + "or add --skip-voice-check if the user listened and wants it as it is.")
 
 # 2. the twin: transparent unless the frame is plain
 alpha = not image and (a.presenter or frame != "plain")

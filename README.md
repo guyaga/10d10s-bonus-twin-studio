@@ -24,6 +24,7 @@ your brand colours. 16:9, 9:16, 1:1 or 4:5. Hebrew first-class, any language wor
 - **Cost:** about $1.50-4 of HeyGen for 30 seconds (twin $0.12/s, Avatar 6 from a picture $0.10/s, Turbo $0.05/s), plus about $0.05 per presenter picture and a few cents of ElevenLabs. `make.py --dry-run` shows the price before every render; re-styling the same render is free.
 - **Time:** the HeyGen render takes about 1-3 minutes for every 10 seconds of video; the frame and captions are then made on your computer.
 - **Works with:** twin-reel-studio (shares the same profile and keys), ai-voice-audio, nano-banano-pro, gpt2-image, motion-studio.
+- **Voice check:** before the paid HeyGen render, the voice is heard back and compared with the script (the shared Sparta voice check): a table of written / heard / fix, retakes of only the failing lines, and fixes saved to your pronunciation list for next time. Uses your ElevenLabs key (Scribe) or your Gemini key, under $0.01 a film.
 - **Install:** Members: copy the install prompt from the skill's page at guyaga.club. Or by hand: `git clone https://github.com/guyaga/10d10s-bonus-twin-studio ~/.claude/skills/twin-studio`
 
 ## What you need
