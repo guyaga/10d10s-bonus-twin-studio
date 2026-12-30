@@ -105,7 +105,7 @@ if image or a.resume:
     if a.webm:
         subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "cutout.py"), out, base + ".webm"], check=True)
         out = base + ".webm"
-    print(json.dumps({"video_id": vid, "file": out, "duration": d.get("duration")}, ensure_ascii=False)); sys.exit()
+    print(json.dumps({"video_id": vid, "model": d.get("model") or d.get("engine") or "", "file": out, "duration": d.get("duration")}, ensure_ascii=False)); sys.exit()
 look = a.look or prof["heygen"]["look_id"] or fail("No avatar chosen", "run creator.py looks, then creator.py set heygen.look_id=<id>")
 body = {"type": "avatar", "avatar_id": look, "aspect_ratio": a.aspect, "resolution": a.res,
         "engine": {"type": a.engine or prof["heygen"].get("engine") or "avatar_v"},
@@ -152,4 +152,4 @@ while True:
 os.makedirs(a.out, exist_ok=True)
 out = os.path.join(a.out, f"{a.name or f'twin_{datetime.now():%Y%m%d_%H%M%S}'}.{'webm' if a.webm else 'mp4'}")
 urllib.request.urlretrieve(d["video_url"], out)
-print(json.dumps({"video_id": vid, "file": out, "duration": d.get("duration")}, ensure_ascii=False))
+print(json.dumps({"video_id": vid, "model": d.get("model") or d.get("engine") or "", "file": out, "duration": d.get("duration")}, ensure_ascii=False))
