@@ -15,6 +15,17 @@ your brand colours. 16:9, 9:16, 1:1 or 4:5. Hebrew first-class, any language wor
    captions, a name tag and a title
 5. **Re-styling is free**: another frame or aspect from the same render costs nothing
 
+## At a glance
+
+- **What it makes:** an MP4 of a presenter saying your script (your HeyGen twin, or one picture made to talk with Avatar 6), in a designed frame with word-by-word captions, a name tag and your colours, in 16:9, 9:16, 1:1 or 4:5. It can also give the presenter alone on a transparent background.
+- **Good for:** a short clip explaining what you do; the same script as a 9:16 status or story; a test clip with an invented presenter; a transparent twin layer for your own editor.
+- **Models and tools:** HeyGen (your avatar, or Avatar 6 from a picture), ElevenLabs Eleven v4 voice (recommended, or HeyGen's voice), Whisper for captions, ffmpeg. Optional: Nano Banana 3 or GPT Image 2.5 for presenter pictures.
+- **What you need:** a HeyGen account with `HEYGEN_API_KEY` and money in the API wallet ($10-15 to start); recommended `ELEVENLABS_API_KEY`; optional `GEMINI_API_KEY` or `OPENAI_API_KEY`. On Mac/Linux the HeyGen CLI can hold the key: `curl -fsSL https://static.heygen.ai/cli/install.sh | bash`, then `heygen auth login`. Python 3.10+, git and ffmpeg are installed for you; setup downloads the Whisper model (about 1.5 GB) once. The selftest runs free with no keys.
+- **Cost:** about $1.50-4 of HeyGen for 30 seconds (twin $0.12/s, Avatar 6 from a picture $0.10/s, Turbo $0.05/s), plus about $0.05 per presenter picture and a few cents of ElevenLabs. `make.py --dry-run` shows the price before every render; re-styling the same render is free.
+- **Time:** the HeyGen render takes about 1-3 minutes for every 10 seconds of video; the frame and captions are then made on your computer.
+- **Works with:** twin-reel-studio (shares the same profile and keys), ai-voice-audio, nano-banano-pro, gpt2-image, motion-studio.
+- **Install:** Members: copy the install prompt from the skill's page at guyaga.club. Or by hand: `git clone https://github.com/guyaga/10d10s-bonus-twin-studio ~/.claude/skills/twin-studio`
+
 ## What you need
 
 | | Needed | Notes |
@@ -69,3 +80,7 @@ famous person for an invented presenter.
 | `scripts/frame.py` | the design: background, placement, captions, name tag, title; `--still` for a preview frame |
 
 The profile (`~/.twin-studio/profile.json`) is shared with the `twin-reel-studio` skill: set up once, use both.
+
+---
+
+Made by Guy Aga for **Sparta by Guyaga**, the Hebrew-first AI club at https://guyaga.club. Members get the step-by-step video for this skill, the courses, hourly AI news and the community.

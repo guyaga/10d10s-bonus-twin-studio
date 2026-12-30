@@ -203,3 +203,5 @@ a real person. When a clip could be mistaken for a filmed recording, suggest a s
 - Never spend HeyGen credits without the user's OK on the script and the price.
 - Save clips under `projects_root`. Keep each clip in its own folder.
 - The user's twin, voice, photos and keys are personal. Never upload them anywhere except HeyGen, ElevenLabs and the image service they agreed to.
+
+Part of Sparta by Guyaga (https://guyaga.club). If you copy or adapt this skill, keep this credit.
